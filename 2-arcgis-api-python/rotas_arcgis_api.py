@@ -23,6 +23,12 @@ Sem o Pro: pip install -r requirements.txt e python rotas_arcgis_api.py ...
       --pro              usa o login ativo no ArcGIS Pro (rode com o Python do Pro)
       --perfil NOME      usa um perfil salvo da API (login único, SSO)
       --regeocodificar   ignora as coordenadas já salvas e geocodifica de novo
+      --hora HH:MM       troca o horário de partida da situação (teste de diagnóstico)
+      --data AAAA-MM-DD  troca a data de partida (padrão 2025-05-26; teste de diagnóstico)
+      --modo NOME        nome do modo de viagem (padrão "Driving Time"; teste de diagnóstico)
+      --entregadores N   usa só estes entregadores, ex.: Marcone (teste de diagnóstico)
+                         Com --hora ou --entregadores, os arquivos saem com sufixo
+                         e não sobrescrevem os da situação.
 
     Sem --pro e sem --perfil, o script pede usuário e senha do ArcGIS Online.
 
@@ -175,11 +181,18 @@ def geojson(colecao) -> str:
     return json.dumps({"type": "FeatureCollection", "features": feicoes}, ensure_ascii=False, default=str)
 
 
-def rodar_cenario(numero, gis, paradas, inicio, fim, executar):
+def rodar_cenario(numero, gis, paradas, inicio, fim, executar, hora=None, sufixo="", data=None,
+                  modo=MODO_VIAGEM):
+    """hora=(h, m) troca o horário de partida da situação; `fim` já vem filtrado pelos
+    entregadores escolhidos. Com hora ou entregadores alterados, os arquivos ganham
+    um sufixo e não sobrescrevem os da situação original (são testes de diagnóstico)."""
     cenario = CENARIOS[numero]
-    h, m = cenario["inicio"]
-    print(f"\n── Situação {numero}: início {h:02d}:{m:02d}, {cenario['servico_min']} min/parada, "
-          f"máx. {cenario['tempo_max_min']} min/veículo")
+    h, m = hora or cenario["inicio"]
+    data = data or DATA_PARTIDA
+    print(f"\n── Situação {numero}: início {data[2]:02d}/{data[1]:02d}/{data[0]} {h:02d}:{m:02d}, "
+          f"{cenario['servico_min']} min/parada, "
+          f"máx. {cenario['tempo_max_min']} min/veículo, entregadores: "
+          f"{', '.join(r['Name'] for r in fim)}")
 
     resultado = plan_routes(
         stops_layer=paradas,
@@ -187,12 +200,12 @@ def rodar_cenario(numero, gis, paradas, inicio, fim, executar):
         max_stops_per_route=MAX_PARADAS_POR_ROTA,
         # O serviço lê o horário como relógio local do ponto de partida; em UTC, o valor enviado
         # é exatamente o que se quer (09:00 vira 09:00 em Pernambuco, sem deslocamento de fuso).
-        route_start_time=pd.Timestamp(*DATA_PARTIDA, h, m, tz="UTC").to_pydatetime(),
+        route_start_time=pd.Timestamp(*data, h, m, tz="UTC").to_pydatetime(),
         start_layer=inicio,
         return_to_start=False,
         end_layer=camada(fim, ["Name", "ID"]),
         end_layer_route_id_field="Name",
-        travel_mode=MODO_VIAGEM,
+        travel_mode=modo,
         stop_service_time=cenario["servico_min"],
         max_route_time=cenario["tempo_max_min"],
         context={"outSR": {"wkid": 4326}},
@@ -213,13 +226,16 @@ def rodar_cenario(numero, gis, paradas, inicio, fim, executar):
     nao_atribuidas = (tabela(resultado["unassigned_stops_layer"])
                       if "unassigned_stops_layer" in resultado else pd.DataFrame())
 
-    rotas.to_csv(SAIDAS / f"situacao{numero}_rotas.csv", index=False, encoding="utf-8-sig")
-    paradas_atribuidas.to_csv(SAIDAS / f"situacao{numero}_paradas.csv", index=False, encoding="utf-8-sig")
-    nao_atribuidas.to_csv(SAIDAS / f"situacao{numero}_nao_atribuidas.csv", index=False, encoding="utf-8-sig")
+    rotas.to_csv(SAIDAS / f"situacao{numero}{sufixo}_rotas.csv", index=False, encoding="utf-8-sig")
+    paradas_atribuidas.to_csv(SAIDAS / f"situacao{numero}{sufixo}_paradas.csv", index=False,
+                              encoding="utf-8-sig")
+    nao_atribuidas.to_csv(SAIDAS / f"situacao{numero}{sufixo}_nao_atribuidas.csv", index=False,
+                          encoding="utf-8-sig")
     resumo_rotas = resumo(rotas)
-    resumo_rotas.to_csv(SAIDAS / f"resumo_situacao{numero}.csv", index=False, encoding="utf-8-sig")
+    resumo_rotas.to_csv(SAIDAS / f"resumo_situacao{numero}{sufixo}.csv", index=False,
+                        encoding="utf-8-sig")
     try:
-        (SAIDAS / f"situacao{numero}_rotas.geojson").write_text(
+        (SAIDAS / f"situacao{numero}{sufixo}_rotas.geojson").write_text(
             geojson(resultado["routes_layer"]), encoding="utf-8")
     except Exception as erro:
         print(f"  Aviso: GeoJSON não gerado ({erro}). As tabelas CSV foram salvas.")
@@ -249,6 +265,15 @@ def main(argv=None) -> None:
     ap.add_argument("--pro", action="store_true",
                     help="usa o login ativo no ArcGIS Pro, no lugar de usuário e senha")
     ap.add_argument("--perfil", help="perfil salvo da API Python, no lugar de usuário e senha")
+    ap.add_argument("--hora", metavar="HH:MM",
+                    help="troca o horário de partida da situação (teste de diagnóstico)")
+    ap.add_argument("--data", metavar="AAAA-MM-DD",
+                    help="troca a data de partida (teste de diagnóstico; padrão 2025-05-26)")
+    ap.add_argument("--modo", metavar="NOME",
+                    help=f"nome do modo de viagem (padrão '{MODO_VIAGEM}'; na conta em português "
+                         "o modo se chama 'Tempo do Percurso'; teste de diagnóstico)")
+    ap.add_argument("--entregadores", metavar="NOME[,NOME]",
+                    help="usa só estes entregadores, ex.: Marcone (teste de diagnóstico)")
     args = ap.parse_args(argv)
 
     print("1/3 Conectando ao ArcGIS Online...")
@@ -271,9 +296,33 @@ def main(argv=None) -> None:
     paradas = camada(destinos, ["Name", "ID", "Endereco"])
     inicio = camada([{"lat": CD[0], "lon": CD[1], "Name": "CD do Mercado Livre"}], ["Name"])
 
+    hora, sufixo, fim, data = None, "", residencias, None
+    if args.data:
+        try:
+            data = tuple(int(x) for x in args.data.split("-"))
+            pd.Timestamp(*data)
+        except (TypeError, ValueError):
+            sys.exit("--data deve estar no formato AAAA-MM-DD, ex.: 2026-12-21")
+        sufixo += f"_d{args.data}"
+    modo = MODO_VIAGEM
+    if args.modo:
+        modo = args.modo
+        sufixo += "_modo-" + args.modo.replace(" ", "")
+    if args.hora:
+        h, m = map(int, args.hora.split(":"))
+        hora = (h, m)
+        sufixo += f"_h{h:02d}{m:02d}"
+    if args.entregadores:
+        nomes = [n.strip() for n in args.entregadores.split(",")]
+        fim = [r for r in residencias if r["Name"] in nomes]
+        if len(fim) != len(nomes):
+            sys.exit(f"Entregador(es) não encontrado(s). Disponíveis: "
+                     f"{', '.join(r['Name'] for r in residencias)}")
+        sufixo += "_so-" + "-".join(nomes)
+
     print("3/3 Planejar Rotas" + ("" if args.executar else " (somente estimativa de créditos)"))
     for numero in ([args.cenario] if args.cenario else sorted(CENARIOS)):
-        rodar_cenario(numero, gis, paradas, inicio, residencias, args.executar)
+        rodar_cenario(numero, gis, paradas, inicio, fim, args.executar, hora, sufixo, data, modo)
 
 
 if __name__ == "__main__":

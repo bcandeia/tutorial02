@@ -37,6 +37,8 @@ O jeito mais simples é usar o Python que já vem com o ArcGIS Pro, que traz a b
 
 O primeiro comando só estima os créditos da Situação 1. O segundo executa as três situações. O caminho do `propy.bat` muda conforme a instalação do Pro.
 
+Opções de diagnóstico: `--hora HH:MM` troca o horário de partida da situação, `--data AAAA-MM-DD` troca a data, `--modo NOME` troca o modo de viagem e `--entregadores NOME[,NOME]` usa só esses entregadores (ex.: `--cenario 1 --executar --hora 03:00` ou `--entregadores Marcone`).
+
 Sem o Pro, instale as dependências (`pip install -r requirements.txt`) e rode sem `--pro`: o script pede usuário e senha do ArcGIS Online. Outra opção é `--perfil NOME`, com um perfil salvo da API.
 
 Para cada situação, em `saidas/` (fora do git): `situacaoN_rotas.csv`, `situacaoN_paradas.csv`, `situacaoN_rotas.geojson` e `resumo_situacaoN.csv`, com as mesmas colunas da [abordagem 3](../3-open-source/README.md).
@@ -51,12 +53,51 @@ Para cada situação, em `saidas/` (fora do git): `situacaoN_rotas.csv`, `situac
 
 - **O aviso do artigo se reproduz.** Nas Situações 1 e 2 o serviço devolve "só 2 das 5 rotas são necessárias", o mesmo aviso da interface. Isso confirma que a API e o mapa usam a mesma ferramenta.
 - **Nenhuma rota termina depois das 21h**, a regra de negócio do artigo.
-- **Tempos idênticos às 09:00 e às 15:00.** A Situação 2 repete a viagem e a divisão da Situação 1, só deslocadas no relógio. O serviço não mostrou efeito de horário nos tempos de viagem; o que está por trás disso não está na documentação que consultei.
-- **Na Situação 1, 2 rotas não eram obrigatórias.** O total (442 min) cabe nos 720 min de um único entregador. O serviço dividiu mesmo assim, por algum critério que a documentação não explica.
+- **Nas chamadas feitas aqui, o tempo de viagem não variou com o horário.** Veja os testes de diagnóstico abaixo: o resultado foi idêntico com partida às 03:00, 09:00, 15:00 e 18:00, e também com data futura. A Situação 2 repete a viagem e a divisão da Situação 1, só deslocadas no relógio. Isso diverge do que a documentação da Esri indica (veja abaixo) e a causa ainda não foi identificada.
+- **Na Situação 1, 2 rotas não eram obrigatórias.** O total (442 min) cabe nos 720 min de um único entregador. O serviço dividiu mesmo assim, por um critério que a documentação que consultei não explica.
+
+## Testes de diagnóstico (Situação 1)
+
+Dois testes para entender o comportamento do serviço, rodados com as opções `--hora` e `--entregadores` do script. Os arquivos saem em `saidas/` com sufixo (`_h0300`, `_h1800`, `_so-Marcone`) e não sobrescrevem os das situações.
+
+**1. O horário muda os tempos de viagem?**
+
+| Partida | Rotas | Viagem | Distância |
+| --- | --- | --- | --- |
+| 03:00 | 2 (Pedro 17, Marcone 6) | 97,2 min | 50,44 km |
+| 09:00 | 2 (Pedro 17, Marcone 6) | 97,2 min | 50,44 km |
+| 15:00 | 2 (Pedro 17, Marcone 6) | 97,2 min | 50,44 km |
+| 18:00 | 2 (Pedro 17, Marcone 6) | 97,2 min | 50,44 km |
+
+| Partida | Rotas | Viagem | Distância |
+| --- | --- | --- | --- |
+| 21/12/2026 (data futura) 03:00 | 2 (Pedro 17, Marcone 6) | 97,2 min | 50,44 km |
+| 21/12/2026 (data futura) 18:00 | 2 (Pedro 17, Marcone 6) | 97,2 min | 50,44 km |
+
+Não: nem os tempos nem a divisão das paradas mudaram, com data passada (26/05/2025) ou futura. Isso vale para a chamada usada aqui, com `travel_mode="Driving Time"`; outros modos não foram testados.
+
+**O que a documentação da Esri diz, e o que não explica**
+
+- O Brasil está na categoria **Predictive Traffic** (dados históricos, ao vivo e preditivos, fornecidos pela TomTom) no [mapa de cobertura do ArcGIS Online](https://doc.esri.com/en/arcgis-online/latest/reference/network-coverage.html).
+- A documentação do [Plan Routes](https://doc.esri.com/en/arcgis-online/latest/analyze/plan-routes-mv.html) diz que o horário de partida tem impacto na velocidade de viagem e que o trânsito **não** é usado para atribuir paradas às rotas nem para ordená-las, só para calcular tempos e trajetos. Isso explica por que a divisão das paradas não muda com o horário, mas **não explica** por que os tempos também não mudaram.
+- **O serviço de rotas simples (Route) responde ao horário nesta região.** Em um teste direto, com dois trajetos de 18 a 22 km, o tempo subiu cerca de 6% entre as 03:00 e as 18:00 (28,4 e 30,3 min no trajeto do CD ao destino mais distante; 33,6 e 35,9 min entre os dois destinos mais distantes). O resultado foi o mesmo sem modo de viagem, com o texto `"Driving Time"` e com o modo "Tempo do Percurso" (o nome na conta em português). Ou seja, há trânsito na região e o nome do modo não é a causa.
+- **O Plan Routes, com a mesma data e os mesmos horários, não variou.** Repeti a Situação 1 às 03:00 e às 18:00 com `--modo "Tempo do Percurso"`: 97,2 min e 50,44 km nas duas, as mesmas rotas. Se o Plan Routes usasse o trânsito que o serviço simples usa, esperaria-se uma oscilação de alguns minutos.
+- Descartadas como causa: data no passado, nome do modo de viagem e ausência de dados de trânsito na região. **A causa continua desconhecida.** O que está documentado e observado é uma divergência entre a documentação (o horário de partida tem impacto na velocidade) e o resultado do Plan Routes chamado pela API. Não foi testado se a interface do ArcGIS Online (a abordagem 1) se comporta igual.
+
+**2. O ArcGIS consegue atender tudo com um único entregador?**
+
+| | Viagem | Distância | Total (viagem + serviço) |
+| --- | --- | --- | --- |
+| 2 rotas (padrão da Situação 1) | 97,2 min | 50,4 km | 442,2 min |
+| 1 rota (só Marcone, `--entregadores Marcone`) | 85,4 min | 36,6 km | 430,4 min |
+
+Consegue, dentro do limite de 720 min. A divisão em 2 rotas, que o serviço escolheu sozinho, deu 14 km e 12 min de viagem a mais que a rota única do próprio ArcGIS, e 12 min a mais no total. A documentação declara como objetivo visitar as paradas "no menor tempo possível" e diz que o balanceamento de carga é controlado pelos parâmetros de máximo de paradas e de tempo por veículo; ela não descreve o algoritmo nem explica esse resultado. Uma hipótese, não verificada: preferir jornadas mais curtas por entregador (430 min com 1 rota, 315 min com 2).
+
+Comparando com o código aberto, a diferença de 22 km da Situação 1 (50,4 contra 28,6 km) se divide em cerca de 8 km que já aparecem com uma rota só (rede viária, geocodificação e ordem das paradas) e cerca de 14 km que vêm da divisão em 2 rotas.
 
 ## Custo
 
-Cada execução do Planejar Rotas consumiu 2 créditos nas Situações 1 e 2 e 3 na Situação 3, segundo o retorno do serviço. A geocodificação também consome créditos; não medi o valor. As coordenadas ficam salvas em `saidas/coordenadas_geocodificadas.csv`, então só a primeira execução geocodifica.
+Cada execução do Planejar Rotas consumiu 2 créditos nas Situações 1 e 2 e 3 na Situação 3, segundo o retorno do serviço. Os testes de diagnóstico custaram 2 créditos cada (horários) e 1 crédito (rota única). A geocodificação também consome créditos; não medi o valor. As coordenadas ficam salvas em `saidas/coordenadas_geocodificadas.csv`, então só a primeira execução geocodifica.
 
 ## Pontos de atenção
 

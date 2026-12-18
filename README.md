@@ -66,10 +66,21 @@ O que a comparação mostra:
 - **A diferença que sobra está na distância.** O ArcGIS percorre cerca de 1,7 vez
   os quilômetros do código aberto, que minimiza o tempo total. O ArcGIS usou uma
   rota a mais em todas as situações, inclusive na 1, em que um único entregador
-  cumpriria tudo dentro do limite de 720 min. O motivo interno do ArcGIS não está
-  na documentação que consultei.
-- **Os tempos do ArcGIS foram idênticos às 09:00 e às 15:00.** A situação 2 repete
-  a viagem da situação 1, deslocada no relógio.
+  cumpriria tudo dentro do limite de 720 min.
+- **Nas chamadas feitas, o tempo de viagem do ArcGIS não variou com o horário.** O
+  resultado da situação 1 foi idêntico com partida às 03:00, 09:00, 15:00 e 18:00,
+  em data passada e futura (97,2 min e 50,4 km). Isso diverge da documentação da
+  Esri, que indica uso de trânsito pelo horário de partida. O serviço de rotas
+  simples da própria Esri, na mesma região, varia cerca de 6% entre 03:00 e 18:00,
+  então há trânsito disponível. A causa da diferença no Plan Routes não foi
+  identificada (veja a [abordagem 2](2-arcgis-api-python/README.md)).
+- **A divisão em 2 rotas foi pior que a rota única do próprio ArcGIS.** Forçando
+  um só entregador, o ArcGIS atende as 23 paradas em 36,6 km e 85 min de viagem,
+  contra 50,4 km e 97 min com 2 rotas. Dos 22 km de diferença para o código aberto,
+  cerca de 8 já aparecem com uma rota só (rede viária, geocodificação, ordem das
+  paradas) e cerca de 14 vêm da divisão. A documentação declara o objetivo de
+  menor tempo total, mas o resultado observado não bate com isso. Detalhes na
+  [abordagem 2](2-arcgis-api-python/README.md).
 - **O fator 0,6 não é trânsito real.** É uma redução uniforme de velocidade,
   calibrada empiricamente por este problema (razão entre as velocidades das duas
   ferramentas, cerca de 0,58). Trânsito de verdade exige serviços de terceiros;
