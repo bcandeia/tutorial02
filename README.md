@@ -71,7 +71,7 @@ O que a comparação mostra:
   resultado da situação 1 foi idêntico com partida às 03:00, 09:00, 15:00 e 18:00,
   em data passada e futura (97,2 min e 50,4 km). Isso diverge da documentação da
   Esri, que indica uso de trânsito pelo horário de partida. O serviço de rotas
-  simples da própria Esri, na mesma região, varia cerca de 6% entre 03:00 e 18:00,
+  simples da própria Esri, na mesma região, varia entre 6% e 7% entre 03:00 e 18:00,
   então há trânsito disponível. A causa da diferença no Plan Routes não foi
   identificada (veja a [abordagem 2](2-arcgis-api-python/README.md)).
 - **A divisão em 2 rotas foi pior que a rota única do próprio ArcGIS.** Forçando
