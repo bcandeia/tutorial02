@@ -7,6 +7,9 @@ e mostrar como a mesma pergunta pode ser respondida com ferramentas distintas.
 **Objetivo:** mapear e otimizar as rotas de cinco entregadores partindo de um
 Centro de Distribuição até 23 destinos, encerrando o turno em suas residências.
 
+Os dados, as regras e as três situações vêm do artigo
+[#tutorial02: planejar rotas para entregadores de mercadorias](https://www.linkedin.com/pulse/tutorial02-planejar-rotas-para-entregadores-de-bruna-candeia-wvdsf/).
+
 ## Estrutura do projeto
 
 ```
@@ -17,27 +20,63 @@ tutorial02/
 ├── 1-arcgis-online-interface/
 │   └── README.md            # tutorial passo a passo via interface (no-code)
 ├── 2-arcgis-api-python/
-│   └── rotas_arcgis_api.py  # mesma análise, automatizada via ArcGIS API for Python
+│   ├── README.md
+│   └── rotas_arcgis_api.py  # mesma ferramenta, chamada por código (ArcGIS API for Python)
 └── 3-open-source/
-    └── rotas_geopandas_osmnx.py  # versão 100% open-source (geopandas + OSMnx)
+    ├── README.md
+    └── rotas_geopandas_osmnx.py  # versão open-source (geocodebr + OSMnx + OR-Tools)
 ```
 
 ## As três abordagens
 
 ### 1. Interface no-code (ArcGIS Online)
 Tutorial passo a passo usando a interface do ArcGIS Online e a ferramenta
-Network Analyst, sem escrever código. Ideal para quem precisa de uma solução
+Planejar Rotas, sem escrever código. Ideal para quem precisa de uma solução
 rápida sem depender de um time de desenvolvimento.
 
 ### 2. API Python do ArcGIS
-A mesma análise, mas escrita como script usando a `arcgis` Python API — permite
+A mesma ferramenta chamada por código com a `arcgis` Python API — permite
 automatizar, versionar e reexecutar a análise sem depender de cliques manuais,
-mantendo o ecossistema Esri.
+mantendo o ecossistema Esri. Consome créditos do ArcGIS Online.
 
-### 3. Stack open-source (GeoPandas + OSMnx)
-Reprodução completa da análise usando apenas bibliotecas open-source, com dados
-do OpenStreetMap. Não depende de licença paga — qualquer pessoa pode clonar este
+### 3. Stack open-source
+Reprodução da análise com bibliotecas open-source: geocodebr (CNEFE/IBGE) para os
+endereços, OSMnx (OpenStreetMap) para a rede viária e OR-Tools para o roteamento.
+Não depende de licença paga nem de chave de API — qualquer pessoa pode clonar este
 repositório e rodar a análise localmente.
+
+## Comparação dos resultados
+
+Mesmos 23 destinos, 5 entregadores e três situações em todas as abordagens. A
+abordagem 1 (interface) e a 2 (API) usam a mesma ferramenta: na situação 1 as duas
+devolvem o mesmo aviso do ArcGIS, "só 2 das 5 rotas são necessárias".
+
+| Situação | ArcGIS (API) | Open-source, ruas livres | Open-source, velocidades ×0,6 |
+| --- | --- | --- | --- |
+| **1** — 09:00, 15 min, 720 min | 2 rotas · 97 min de viagem · 50,4 km | 1 rota · 32 min · 28,6 km | 1 rota · 53 min · 28,6 km |
+| **2** — 15:00, 15 min, 360 min | 2 rotas · 97 min · 50,4 km | 2 rotas · 37 min · 32,4 km | 2 rotas · 63 min · 33,7 km |
+| **3** — 15:00, 25 min, 360 min | 3 rotas · 107 min · 56,0 km | 2 rotas · 38 min · 33,7 km | 2 rotas · 63 min · 33,7 km |
+
+O que a comparação mostra:
+
+- **A velocidade explica parte da diferença, não toda.** O ArcGIS andou a cerca de
+  31 km/h e o código aberto, em ruas livres, a cerca de 54 km/h. Com as velocidades
+  multiplicadas por 0,6 o tempo por quilômetro fica próximo (1,84 contra 1,93
+  min/km na situação 1), mas o número de rotas não muda.
+- **A diferença que sobra está na distância.** O ArcGIS percorre cerca de 1,7 vez
+  os quilômetros do código aberto, que minimiza o tempo total. O ArcGIS usou uma
+  rota a mais em todas as situações, inclusive na 1, em que um único entregador
+  cumpriria tudo dentro do limite de 720 min. O motivo interno do ArcGIS não está
+  na documentação que consultei.
+- **Os tempos do ArcGIS foram idênticos às 09:00 e às 15:00.** A situação 2 repete
+  a viagem da situação 1, deslocada no relógio.
+- **O fator 0,6 não é trânsito real.** É uma redução uniforme de velocidade,
+  calibrada empiricamente por este problema (razão entre as velocidades das duas
+  ferramentas, cerca de 0,58). Trânsito de verdade exige serviços de terceiros;
+  detalhes em [3-open-source](3-open-source/README.md).
+
+Detalhes e tabelas por entregador: [abordagem 2](2-arcgis-api-python/README.md) e
+[abordagem 3](3-open-source/README.md).
 
 ## Por que três versões?
 

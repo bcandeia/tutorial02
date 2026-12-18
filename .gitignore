@@ -1,0 +1,15 @@
+# Ambientes virtuais
+venv/
+venv-*/
+.venv/
+**/venv/
+**/venv-*/
+
+# Saídas e cache gerados pelos scripts
+**/saida/
+**/saidas/
+**/cache/
+
+# Python
+__pycache__/
+*.pyc

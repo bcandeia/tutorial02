@@ -1,0 +1,11 @@
+geocodebr[geo]
+polars
+osmnx>=2.0
+geopandas
+networkx
+ortools
+pandas
+numpy
+matplotlib
+shapely
+scikit-learn
