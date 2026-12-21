@@ -10,6 +10,15 @@ Centro de Distribuição até 23 destinos, encerrando o turno em suas residênci
 Os dados, as regras e as três situações vêm do artigo
 [#tutorial02: planejar rotas para entregadores de mercadorias](https://www.linkedin.com/pulse/tutorial02-planejar-rotas-para-entregadores-de-bruna-candeia-wvdsf/).
 
+A história de como este projeto virou uma comparação, e do que ficou sem
+explicação, está no artigo
+[Livre ou proprietário, eis a questão](https://www.linkedin.com/pulse/livre-ou-propriet%C3%A1rio-eis-quest%C3%A3o-bruna-candeia-r2dme/).
+
+> **Correspondência com o artigo:** o que aqui se chama de "situação" 1, 2 e 3 é
+> chamado de "condição" no artigo. A "Abordagem 01" do artigo (ArcGIS por código)
+> é a pasta `2-arcgis-api-python`, e a "Abordagem 02" (código livre) é a
+> `3-open-source`.
+
 ## Estrutura do projeto
 
 ```
@@ -71,7 +80,7 @@ O que a comparação mostra:
   resultado da situação 1 foi idêntico com partida às 03:00, 09:00, 15:00 e 18:00,
   em data passada e futura (97,2 min e 50,4 km). Isso diverge da documentação da
   Esri, que indica uso de trânsito pelo horário de partida. O serviço de rotas
-  simples da própria Esri, na mesma região, varia entre 6% e 7% entre 03:00 e 18:00,
+  simples (Route) da própria Esri, na mesma região, varia entre 6% e 7% entre 03:00 e 18:00,
   então há trânsito disponível. A causa da diferença no Plan Routes não foi
   identificada (veja a [abordagem 2](2-arcgis-api-python/README.md)).
 - **A divisão em 2 rotas foi pior que a rota única do próprio ArcGIS.** Forçando
